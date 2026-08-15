@@ -23,6 +23,7 @@ if not admin:
 manager = WebsiteManager()
 failed = False
 for site in WPSites.objects.select_related('owner').order_by('id'):
+    print('Checking', site.owner.domain + '...', flush=True)
     results = {}
     payloads = {}
     for label, method in (
@@ -34,7 +35,7 @@ for site in WPSites.objects.select_related('owner').order_by('id'):
         payloads[label] = payload
         results[label] = payload.get('status') == 1
         if not results[label]:
-            print('ERROR', site.owner.domain, label, payload.get('error_message'))
+            print('ERROR', site.owner.domain, label, payload.get('error_message'), flush=True)
             failed = True
 
     data = payloads['core'].get('ret_data', {})
@@ -45,6 +46,7 @@ for site in WPSites.objects.select_related('owner').order_by('id'):
         'core=' + str(results['core']),
         'plugins=' + str(results['plugins']),
         'themes=' + str(results['themes']),
+        flush=True,
     )
 
 if failed:
