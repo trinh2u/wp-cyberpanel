@@ -51,8 +51,8 @@ cp -a "$BACKEND_PATCH" "$FRONTEND_PATCH" "$backup_dir/patches/"
 if [[ ! -e /usr/bin/wp ]]; then
   ln -s /usr/local/bin/wp /usr/bin/wp
   touch "$backup_dir/created-wp-symlink"
-elif [[ "$(readlink -f /usr/bin/wp)" != /usr/local/bin/wp ]]; then
-  echo "/usr/bin/wp exists but does not resolve to /usr/local/bin/wp; aborting." >&2
+elif [[ ! -x /usr/bin/wp ]]; then
+  echo "/usr/bin/wp exists but is not executable; aborting." >&2
   exit 3
 fi
 

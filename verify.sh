@@ -4,8 +4,8 @@ set -euo pipefail
 CYBERCP_ROOT="${CYBERCP_ROOT:-/usr/local/CyberCP}"
 
 [[ -x "$CYBERCP_ROOT/bin/python" ]] || { echo "CyberPanel Python not found." >&2; exit 1; }
-[[ "$(readlink -f /usr/bin/wp 2>/dev/null || true)" == /usr/local/bin/wp ]] || {
-  echo "FAIL: /usr/bin/wp does not resolve to /usr/local/bin/wp" >&2
+[[ -x /usr/bin/wp && -x /usr/local/bin/wp ]] || {
+  echo "FAIL: executable WP-CLI is required at /usr/bin/wp and /usr/local/bin/wp" >&2
   exit 1
 }
 

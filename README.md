@@ -6,7 +6,7 @@ This package fixes a failure mode where CyberPanel calls `/usr/bin/wp` even thou
 
 ## What it changes
 
-- Adds the compatibility symlink `/usr/bin/wp -> /usr/local/bin/wp` when safe.
+- Adds the compatibility symlink `/usr/bin/wp -> /usr/local/bin/wp` when the former is missing, while preserving an existing executable WP-CLI file.
 - Uses the installed WP-CLI path in the affected backend endpoints.
 - Adds 30-second WP-CLI timeouts and validates core, plugin, and theme output.
 - Removes the misleading PHP 7.4 fallback.
