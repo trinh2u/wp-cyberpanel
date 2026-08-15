@@ -1,0 +1,147 @@
+--- a/websiteFunctions/website.py
++++ b/websiteFunctions/website.py
+@@ -875,6 +875,9 @@
+ 
+     def FetchWPdata(self, userID=None, data=None):
+         try:
++            wp_cli = '/usr/local/bin/wp'
++            if not os.path.isfile(wp_cli):
++                raise RuntimeError('WP-CLI is not installed at %s' % wp_cli)
+             currentACL = ACLManager.loadedACL(userID)
+             admin = Administrator.objects.get(pk=userID)
+ 
+@@ -896,24 +899,26 @@
+             php = ACLManager.getPHPString(PHPVersion)
+             FinalPHPPath = '/usr/local/lsws/lsphp%s/bin/php' % (php)
+ 
+-            command = 'sudo -u %s %s -d error_reporting=0 /usr/bin/wp core version --skip-plugins --skip-themes --path=%s 2>/dev/null' % (
+-                Vhuser, FinalPHPPath, path)
++            command = 'timeout 30 sudo -u %s %s -d error_reporting=0 %s core version --skip-plugins --skip-themes --path=%s 2>/dev/null' % (
++                Vhuser, FinalPHPPath, wp_cli, path)
+             version = ProcessUtilities.outputExecutioner(command, None, True)
+             version = html.escape(version)
++            if not re.match(r'^\d+\.\d+(?:\.\d+)?', version.strip()):
++                raise RuntimeError('Unable to read WordPress core version')
+ 
+-            command = 'sudo -u %s %s -d error_reporting=0 /usr/bin/wp plugin status litespeed-cache --skip-plugins --skip-themes --path=%s' % (
+-                Vhuser, FinalPHPPath, path)
++            command = 'timeout 30 sudo -u %s %s -d error_reporting=0 %s plugin status litespeed-cache --skip-plugins --skip-themes --path=%s' % (
++                Vhuser, FinalPHPPath, wp_cli, path)
+             lscachee = ProcessUtilities.outputExecutioner(command)
+ 
+             # Get current theme
+-            command = 'sudo -u %s %s -d error_reporting=0 /usr/bin/wp theme list --status=active --field=name --skip-plugins --skip-themes --path=%s 2>/dev/null' % (
+-                Vhuser, FinalPHPPath, path)
++            command = 'timeout 30 sudo -u %s %s -d error_reporting=0 %s theme list --status=active --field=name --skip-plugins --skip-themes --path=%s 2>/dev/null' % (
++                Vhuser, FinalPHPPath, wp_cli, path)
+             currentTheme = ProcessUtilities.outputExecutioner(command, None, True)
+             currentTheme = currentTheme.strip()
+ 
+             # Get number of plugins
+-            command = 'sudo -u %s %s -d error_reporting=0 /usr/bin/wp plugin list --field=name --skip-plugins --skip-themes --path=%s 2>/dev/null' % (
+-                Vhuser, FinalPHPPath, path)
++            command = 'timeout 30 sudo -u %s %s -d error_reporting=0 %s plugin list --field=name --skip-plugins --skip-themes --path=%s 2>/dev/null' % (
++                Vhuser, FinalPHPPath, wp_cli, path)
+             plugins = ProcessUtilities.outputExecutioner(command, None, True)
+             pluginCount = len([p for p in plugins.split('\n') if p.strip()])
+ 
+@@ -923,8 +928,8 @@
+             else:
+                 lscache = 0
+ 
+-            command = 'sudo -u %s %s -d error_reporting=0 /usr/bin/wp config list --skip-plugins --skip-themes --path=%s' % (
+-                Vhuser, FinalPHPPath, path)
++            command = 'timeout 30 sudo -u %s %s -d error_reporting=0 %s config list --skip-plugins --skip-themes --path=%s' % (
++                Vhuser, FinalPHPPath, wp_cli, path)
+             stdout = ProcessUtilities.outputExecutioner(command)
+             debugging = 0
+             for items in stdout.split('\n'):
+@@ -932,18 +937,24 @@
+                     debugging = 1
+                     break
+ 
+-            command = 'sudo -u %s %s -d error_reporting=0 /usr/bin/wp option get blog_public --skip-plugins --skip-themes --path=%s' % (
+-                Vhuser, FinalPHPPath, path)
++            command = 'timeout 30 sudo -u %s %s -d error_reporting=0 %s option get blog_public --skip-plugins --skip-themes --path=%s' % (
++                Vhuser, FinalPHPPath, wp_cli, path)
+             stdoutput = ProcessUtilities.outputExecutioner(command)
+-            searchindex = int(stdoutput.splitlines()[-1])
++            search_lines = stdoutput.splitlines()
++            if not search_lines or search_lines[-1].strip() not in ('0', '1'):
++                raise RuntimeError('Unable to read WordPress search-index setting')
++            searchindex = int(search_lines[-1])
+ 
+-            command = 'sudo -u %s %s -d error_reporting=0 /usr/bin/wp maintenance-mode status --skip-plugins --skip-themes --path=%s' % (
+-                Vhuser, FinalPHPPath, path)
++            command = 'timeout 30 sudo -u %s %s -d error_reporting=0 %s maintenance-mode status --skip-plugins --skip-themes --path=%s' % (
++                Vhuser, FinalPHPPath, wp_cli, path)
+             maintenanceMod = ProcessUtilities.outputExecutioner(command)
+ 
+             
+ 
+-            result = maintenanceMod.splitlines()[-1]
++            maintenance_lines = maintenanceMod.splitlines()
++            if not maintenance_lines:
++                raise RuntimeError('Unable to read WordPress maintenance status')
++            result = maintenance_lines[-1]
+             if result.find('not active') > -1:
+                 maintenanceMode = 0
+             else:
+@@ -992,6 +1003,9 @@
+ 
+     def GetCurrentPlugins(self, userID=None, data=None):
+         try:
++            wp_cli = '/usr/local/bin/wp'
++            if not os.path.isfile(wp_cli):
++                raise RuntimeError('WP-CLI is not installed at %s' % wp_cli)
+ 
+             currentACL = ACLManager.loadedACL(userID)
+             admin = Administrator.objects.get(pk=userID)
+@@ -1013,10 +1027,15 @@
+             php = ACLManager.getPHPString(PHPVersion)
+             FinalPHPPath = '/usr/local/lsws/lsphp%s/bin/php' % (php)
+ 
+-            command = 'sudo -u %s %s -d error_reporting=0 /usr/bin/wp plugin list --skip-plugins --skip-themes --format=json --path=%s' % (
+-                Vhuser, FinalPHPPath, path)
++            command = 'timeout 30 sudo -u %s %s -d error_reporting=0 %s plugin list --skip-plugins --skip-themes --format=json --path=%s' % (
++                Vhuser, FinalPHPPath, wp_cli, path)
+             stdoutput = ProcessUtilities.outputExecutioner(command)
+-            json_data = stdoutput.splitlines()[-1]
++            output_lines = stdoutput.splitlines()
++            if not output_lines:
++                raise RuntimeError('WP-CLI returned no plugin data')
++            json_data = output_lines[-1]
++            if not isinstance(json.loads(json_data), list):
++                raise RuntimeError('WP-CLI returned invalid plugin JSON')
+ 
+             data_ret = {'status': 1, 'error_message': 'None', 'plugins': json_data}
+             json_data = json.dumps(data_ret)
+@@ -1030,6 +1049,9 @@
+ 
+     def GetCurrentThemes(self, userID=None, data=None):
+         try:
++            wp_cli = '/usr/local/bin/wp'
++            if not os.path.isfile(wp_cli):
++                raise RuntimeError('WP-CLI is not installed at %s' % wp_cli)
+ 
+             currentACL = ACLManager.loadedACL(userID)
+             admin = Administrator.objects.get(pk=userID)
+@@ -1051,10 +1073,15 @@
+             php = ACLManager.getPHPString(PHPVersion)
+             FinalPHPPath = '/usr/local/lsws/lsphp%s/bin/php' % (php)
+ 
+-            command = 'sudo -u %s %s -d error_reporting=0 /usr/bin/wp theme list --skip-plugins --skip-themes --format=json --path=%s' % (
+-                Vhuser, FinalPHPPath, path)
++            command = 'timeout 30 sudo -u %s %s -d error_reporting=0 %s theme list --skip-plugins --skip-themes --format=json --path=%s' % (
++                Vhuser, FinalPHPPath, wp_cli, path)
+             stdoutput = ProcessUtilities.outputExecutioner(command)
+-            json_data = stdoutput.splitlines()[-1]
++            output_lines = stdoutput.splitlines()
++            if not output_lines:
++                raise RuntimeError('WP-CLI returned no theme data')
++            json_data = output_lines[-1]
++            if not isinstance(json.loads(json_data), list):
++                raise RuntimeError('WP-CLI returned invalid theme JSON')
+ 
+             data_ret = {'status': 1, 'error_message': 'None', 'themes': json_data}
+             json_data = json.dumps(data_ret)

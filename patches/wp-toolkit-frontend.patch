@@ -1,0 +1,64 @@
+--- a/websiteFunctions/templates/websiteFunctions/WPsitesList.html
++++ b/websiteFunctions/templates/websiteFunctions/WPsitesList.html
+@@ -195,9 +195,19 @@
+                 GLobalAjaxCall($http, "{% url 'GetCurrentThemes' %}", data,
+                     function(response) {
+                         if (response.data.status === 1) {
+-                            var themes = JSON.parse(response.data.themes);
+-                            site.activeTheme = themes.find(function(t) { return t.status === 'active'; }).name;
+-                            site.totalThemes = themes.length;
++                            try {
++                                var themes = JSON.parse(response.data.themes);
++                                var activeTheme = themes.find(function(t) { return t.status === 'active'; });
++                                site.activeTheme = activeTheme ? activeTheme.name : 'None';
++                                site.totalThemes = themes.length;
++                            } catch (e) {
++                                console.error('Error parsing theme data:', e);
++                                site.activeTheme = 'Error';
++                                site.totalThemes = 'Error';
++                            }
++                        } else {
++                            site.activeTheme = 'Error';
++                            site.totalThemes = 'Error';
+                         }
+                         site.loadingTheme = false;
+                     },
+@@ -214,27 +224,32 @@
+                 site.fullUrl = $scope.getFullUrl(site.url);
+                 site.phpVersion = 'Loading...'; // Set initial loading state
+ 
++                // Load these independently so a core/status failure cannot leave
++                // the plugin and theme cards spinning forever.
++                fetchPluginData(site);
++                fetchThemeData(site);
++
+                 GLobalAjaxCall($http, "{% url 'FetchWPdata' %}", data,
+                     function(response) {
+                         if (response.data.status === 1) {
+                             var data = response.data.ret_data;
+-                            site.version = data.version;
+-                            site.phpVersion = data.phpVersion || 'PHP 7.4'; // Default to PHP 7.4 if not set
++                            site.version = data.version || 'Unavailable';
++                            site.phpVersion = data.phpVersion || 'Unavailable';
+                             site.searchIndex = data.searchIndex === 1;
+                             site.debugging = data.debugging === 1;
+                             site.passwordProtection = data.passwordprotection === 1;
+                             site.maintenanceMode = data.maintenanceMode === 1;
+                             site.loading = false;
+-                            fetchPluginData(site);
+-                            fetchThemeData(site);
+                         } else {
+-                            site.phpVersion = 'PHP 7.4'; // Default value on error
++                            site.version = 'Error';
++                            site.phpVersion = 'Unavailable';
+                             site.loading = false;
+                             console.log('Failed to fetch site data:', response.data.error_message);
+                         }
+                     },
+                     function(response) {
+-                        site.phpVersion = 'PHP 7.4'; // Default value on error
++                        site.version = 'Error';
++                        site.phpVersion = 'Unavailable';
+                         site.loading = false;
+                         console.log('Failed to fetch site data');
+                     }
